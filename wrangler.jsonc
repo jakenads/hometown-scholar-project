@@ -1,0 +1,12 @@
+{
+  // Cloudflare config. Static pages are served as-is; only /api/* runs src/worker.js.
+  "name": "hometown-scholar-project",
+  "main": "src/worker.js",
+  "compatibility_date": "2026-10-01",
+  "assets": { "directory": ".", "binding": "ASSETS", "run_worker_first": ["/api/*"] },
+  // Created automatically on the first deploy. Holds tutors, students and progress.
+  "d1_databases": [{ "binding": "DB", "database_name": "hometown-scholars" }],
+  // Fingerprint (SHA-256) of the one-time code that creates the first admin.
+  // Safe to be public, and ignored once an admin exists.
+  "vars": { "SETUP_HASH": "d2d1cfa74a8838d9ec0657eea8093598ad74474b62f72c8c5eaf7ae2ecf47abc" }
+}

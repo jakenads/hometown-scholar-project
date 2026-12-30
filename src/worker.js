@@ -31,7 +31,7 @@ const SESSION_MS = 12 * HOUR;
 const INVITE_MS = 7 * 24 * HOUR;
 const GRADES = ['K', '1', '2', '3', '4', '5'];
 const STATUSES = ['working', 'mastered'];
-const LESSON = /^(K|G[1-5])-(PA|PHON|FLU|VOCAB|COMP)-\d{1,2}[ab]$/;
+const LESSON = /^[A-Za-z0-9-]{1,40}$/; // ids come from tutors/lessons.js
 const COOKIE = '__Host-hsp';
 
 class Fail extends Error {

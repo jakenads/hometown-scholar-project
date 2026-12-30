@@ -36,12 +36,9 @@ a.row:hover { background: var(--sky); }
 .empty p { margin: 0; }
 
 /* Student page */
-.grades { display: flex; flex-wrap: wrap; gap: .5rem; margin: 2rem 0 1rem; }
-.grades button { min-width: 3rem; min-height: 2.75rem; padding: .3rem .9rem; border-radius: 999px; border: 2px solid #b9c7d8; background: #fff; font: inherit; font-weight: 700; color: var(--navy); cursor: pointer; }
-.grades button[aria-pressed="true"] { background: var(--navy); border-color: var(--navy); color: #fff; }
-.skill-line { display: grid; grid-template-columns: 13rem 1fr; gap: .75rem 1.5rem; align-items: center; padding: 1rem 0; border-top: 2px solid var(--sky); }
-.skill-line h3 { margin: 0; font-size: 1.1rem; }
-.lessons { display: grid; grid-template-columns: 1fr 1fr; gap: .75rem; }
+.notice { background: var(--sky); border-radius: 1rem; padding: .9rem 1.1rem; }
+.center { text-align: center; }
+.lessons { display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); gap: .75rem; }
 .lesson { text-align: left; font: inherit; line-height: 1.4; color: var(--text); padding: .8rem 1rem; border-radius: 1rem; border: 2px solid #b9c7d8; background: #fff; cursor: pointer; }
 .lesson:hover { border-color: var(--blue); }
 .lesson b { display: block; color: var(--navy); }
@@ -64,7 +61,6 @@ legend { font-weight: 700; color: var(--navy); margin-bottom: .3rem; padding: 0;
   .app { padding-top: 1.75rem; }
   .row { grid-template-columns: 1fr; }
   .row .actions { justify-content: flex-start; }
-  .skill-line { grid-template-columns: 1fr; }
   #nav { gap: 1rem; }
   #nav a, #nav .text-btn { font-size: .95rem; }
 }

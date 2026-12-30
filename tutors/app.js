@@ -1,8 +1,10 @@
-import { GRADES, SKILLS, PARTS, LINKS, gradeCode, lessonsFor, lessonName } from './lessons.js';
+import { LESSONS, PLACEHOLDER } from './lessons.js';
 
 const main = document.getElementById('main');
 const nav = document.getElementById('nav');
 const STATUS = { working: 'Still working on it', mastered: 'Got it' };
+const GRADES = [['K', 'Kindergarten'], ['1', '1st grade'], ['2', '2nd grade'], ['3', '3rd grade'], ['4', '4th grade'], ['5', '5th grade']];
+const lessonName = (id) => LESSONS.find((l) => l.id === id)?.name || id;
 const gradeName = (g) => GRADES.find((x) => x[0] === g)[1];
 let home; // { me, students, latest, tutors }
 
@@ -71,12 +73,12 @@ function today() {
 }
 const niceDate = (s) => new Date(s + 'T12:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
 
-function progress(studentId, grade) {
-  const ids = lessonsFor(grade);
+function progress(studentId) {
+  const ids = LESSONS.map((l) => l.id);
   const done = home.latest.filter((l) => l.student_id === studentId && l.status === 'mastered' && ids.includes(l.lesson)).length;
   const fill = h('i');
   fill.style.width = (100 * done / ids.length) + '%';
-  return h('div', {}, h('div', { class: 'bar', 'aria-hidden': 'true' }, fill), h('span', { class: 'muted' }, `${done} of ${ids.length} ${gradeName(grade)} lessons done`));
+  return h('div', {}, h('div', { class: 'bar', 'aria-hidden': 'true' }, fill), h('span', { class: 'muted' }, `${done} of ${ids.length} lessons done`));
 }
 
 // ---------- Signed out ----------
@@ -133,7 +135,7 @@ function studentRow(s) {
   return h('li', {}, h('a', { class: 'row', href: `#/student/${s.id}` },
     h('div', {}, h('strong', {}, s.name), h('p', { class: 'muted' }, gradeName(s.grade))),
     h('div', { class: 'muted' }, home.me.admin && h('p', {}, s.tutor || 'No tutor yet'), h('p', {}, last ? `Last lesson ${niceDate(last)}` : 'No lessons yet')),
-    progress(s.id, s.grade)));
+    progress(s.id)));
 }
 
 function studentsPage() {
@@ -146,13 +148,10 @@ function studentsPage() {
   archived.length && h('details', {}, h('summary', {}, `Archived (${archived.length})`), h('ul', { class: 'rows' }, archived.map(studentRow))));
 }
 
-let shownGrade = {}; // remembers which grade tab is open for each student
-
 async function studentPage(id) {
   const { student: s, entries } = await api(`/student?id=${id}`);
   const admin = home.me.admin;
   const tutor = home.tutors.find((t) => t.id === s.tutor_id);
-  const grade = shownGrade[s.id] || s.grade;
   const latest = (l) => entries.find((e) => e.lesson === l); // entries come newest first
 
   const entryItem = (e, withName) => h('li', {},
@@ -165,11 +164,11 @@ async function studentPage(id) {
         act(() => api('/entry/delete', { id: e.id }));
       } }, 'Delete')));
 
-  function lessonPopup(l) {
+  function lessonPopup({ id: l, link }) {
     const past = entries.filter((e) => e.lesson === l);
     const choice = (v) => h('label', { class: 'choice' }, h('input', { type: 'radio', name: 'status', value: v, required: true }), STATUS[v]);
     const d = popup(lessonName(l),
-      LINKS[l] && h('p', {}, h('a', { href: LINKS[l], target: '_blank', rel: 'noopener' }, 'Open the lesson plan')),
+      link && h('p', {}, h('a', { href: link, target: '_blank', rel: 'noopener' }, 'Open the lesson plan')),
       form('', 'Save', async (f) => {
         await api('/entry', { student_id: s.id, lesson: l, ...f });
         d.close();
@@ -182,10 +181,9 @@ async function studentPage(id) {
   }
 
   const lessonBtn = (l) => {
-    const e = latest(l);
-    const part = l.split('-')[2];
+    const e = latest(l.id);
     return h('button', { class: `lesson ${e?.status || ''}`, onclick: () => lessonPopup(l) },
-      h('b', {}, `${part} · ${PARTS[part.slice(-1)]}`), e ? `${STATUS[e.status]}, ${niceDate(e.date)}` : 'Not started');
+      h('b', {}, l.name), e ? `${STATUS[e.status]}, ${niceDate(e.date)}` : 'Not started');
   };
 
   show(h('p', {}, h('a', { href: '#/' }, '← Students')),
@@ -196,26 +194,26 @@ async function studentPage(id) {
         if (confirm(`Permanently delete ${s.name} and all of their progress? This can’t be undone.`)) act(async () => { await api('/student/delete', { id: s.id }); location.hash = '#/'; });
       } }, 'Delete'))),
     h('p', { class: 'muted' }, gradeName(s.grade), admin && ` · Tutor: ${tutor ? tutor.name : 'none yet'}`, !s.active && ' · Archived'),
-    h('div', { class: 'grades', role: 'group', 'aria-label': 'Show lessons for grade' }, GRADES.map(([g, name]) =>
-      h('button', { 'aria-pressed': String(g === grade), 'aria-label': name, onclick: () => { shownGrade[s.id] = g; route(); } }, g))),
-    progress(s.id, grade),
+    progress(s.id),
+    PLACEHOLDER && h('p', { class: 'notice' }, 'These are placeholder lessons. The real lessons are being revised and will replace them.'),
     h('p', { class: 'muted' }, 'Tap a lesson to record how it went.'),
-    SKILLS.map((k) => h('div', { class: 'skill-line' }, h('h3', {}, k.name),
-      h('div', { class: 'lessons' }, k.pairs.flatMap((n) => ['a', 'b'].map((p) => lessonBtn(`${gradeCode(grade)}-${k.code}-${n}${p}`)))))),
+    h('div', { class: 'lessons' }, LESSONS.map(lessonBtn)),
     h('h2', {}, 'History'),
     entries.length ? h('ul', { class: 'log' }, entries.map((e) => entryItem(e, true))) : h('p', { class: 'muted' }, 'Nothing recorded yet.'));
 }
 
 // ---------- Tutors (admins) ----------
-function linkPopup(name, token) {
+function linkPopup(name, email, token) {
   const link = `${location.origin}/tutors/#setup=${token}`;
+  const mail = `Hi ${name},\n\nYour Hometown Scholars tutor account is ready. Use this link to choose a password:\n\n${link}\n\nIt works once and expires in 7 days. After that, sign in at ${location.origin}/tutors/ to add your student and record how each lesson goes.\n\nThank you for tutoring!\n${home.me.name}`;
   const copy = h('button', { class: 'btn btn-red', type: 'button', onclick: async () => {
     try { await navigator.clipboard.writeText(link); copy.textContent = 'Copied'; } catch { box.select(); }
   } }, 'Copy link');
   const box = h('input', { readonly: true, value: link, 'aria-label': 'Setup link', onfocus: (e) => e.target.select() });
   popup(`Setup link for ${name}`,
     h('p', {}, `Send this only to ${name}. They’ll use it to choose a password. It works once and expires in 7 days.`),
-    h('form', { onsubmit: (e) => e.preventDefault() }, box, copy));
+    h('form', { onsubmit: (e) => e.preventDefault() }, box, copy,
+      h('a', { class: 'btn btn-blue center', href: `mailto:${encodeURIComponent(email)}?subject=${encodeURIComponent('Your Hometown Scholars tutor account')}&body=${encodeURIComponent(mail)}` }, 'Write the email')));
 }
 
 function tutorsPage() {
@@ -226,7 +224,7 @@ function tutorsPage() {
       const r = await api('/tutor', { name: f.name, email: f.email, admin: !!f.admin });
       d.close();
       await route();
-      linkPopup(f.name, r.token);
+      linkPopup(f.name, f.email, r.token);
     },
     field('Name', { name: 'name', maxlength: 80, autocomplete: 'off' }),
     field('Email', { name: 'email', type: 'email', autocomplete: 'off' }),
@@ -240,7 +238,7 @@ function tutorsPage() {
         h('div', {}, h('strong', {}, t.name), h('p', { class: 'muted' }, t.email)),
         h('div', { class: 'muted' }, h('p', {}, `${n} student${n === 1 ? '' : 's'}${t.admin ? ' · Admin' : ''}`), !t.ready && h('p', {}, 'Hasn’t set a password yet')),
         t.id !== home.me.id && h('div', { class: 'actions' },
-          h('button', { class: 'text-btn', onclick: () => act(async () => linkPopup(t.name, (await api('/tutor/link', { id: t.id })).token)) }, t.ready ? 'Reset password' : 'New setup link'),
+          h('button', { class: 'text-btn', onclick: () => act(async () => linkPopup(t.name, t.email, (await api('/tutor/link', { id: t.id })).token)) }, t.ready ? 'Reset password' : 'New setup link'),
           h('button', { class: 'text-btn danger', onclick: () => {
             if (confirm(`Remove ${t.name}? They’ll be signed out, and their students will need a new tutor. Student progress is kept.`)) act(() => api('/tutor/remove', { id: t.id }));
           } }, 'Remove'))));

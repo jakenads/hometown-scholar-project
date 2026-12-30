@@ -84,8 +84,8 @@ function progress(studentId) {
 // ---------- Signed out ----------
 function loginPage() {
   nav.replaceChildren();
-  show(h('div', { class: 'narrow' }, h('h1', {}, 'Tutor sign in'),
-    form('', 'Sign in', async (f) => {
+  show(h('div', { class: 'narrow' }, h('h1', {}, 'Tutor login'),
+    form('', 'Log in', async (f) => {
       await api('/login', { email: f.email, key: await passwordKey(f.email, f.password) });
       await route();
     },

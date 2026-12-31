@@ -8,6 +8,8 @@
 // sends the result; we store only a salted hash of that. Session cookies and
 // setup links are random tokens, also stored only as hashes.
 
+import { subject, text as inviteText } from '../tutors/invite-email.js';
+
 const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS tutors (
     id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, email TEXT NOT NULL UNIQUE,
@@ -32,6 +34,7 @@ const INVITE_MS = 7 * 24 * HOUR;
 const GRADES = ['K', '1', '2', '3', '4', '5'];
 const STATUSES = ['working', 'mastered'];
 const LESSON = /^[A-Za-z0-9-]{1,40}$/; // ids come from tutors/lessons.js
+const MAIL_FROM = 'info@hometownscholarsproject.org';
 const COOKIE = '__Host-hsp';
 
 class Fail extends Error {
@@ -175,7 +178,7 @@ async function api(req, env, url) {
            ) e JOIN students s ON s.id = e.student_id WHERE e.n = 1 AND ${mine}`),
       me.admin ? all('SELECT id, name, email, admin, active, hash IS NOT NULL AS ready FROM tutors ORDER BY name COLLATE NOCASE') : [],
     ]);
-    return json({ me, students, latest, tutors });
+    return json({ me, students, latest, tutors, canEmail: !!(me.admin && env.RESEND_API_KEY) });
   }
 
   if (route === 'GET /student') {
@@ -258,6 +261,28 @@ async function api(req, env, url) {
     const [t, h, exp] = await invite();
     await run('UPDATE tutors SET invite_hash = ?, invite_expires = ? WHERE id = ?', h, exp, id);
     return json({ token: t });
+  }
+  // Emails a setup link that was just made. Replies go to the admin who sent it.
+  if (route === 'POST /tutor/email') {
+    if (!env.RESEND_API_KEY) throw new Fail(400, 'Email isn’t set up yet. Copy the link instead.');
+    await limit(`mail:${me.id}`, 20);
+    const token = String(body.token || '');
+    const t = await one('SELECT name, email FROM tutors WHERE invite_hash = ? AND invite_expires > ? AND active = 1', await sha(token), Date.now());
+    if (!t) throw new Fail(400, 'That link was already used or replaced. Make a new one.');
+    const res = await fetch('https://api.resend.com/emails', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        from: `${me.name.replace(/[^\p{L}\p{N} .'-]/gu, '')} at Hometown Scholars <${MAIL_FROM}>`,
+        to: [t.email], reply_to: me.email, subject,
+        text: inviteText(t.name, `${url.origin}/tutors/#setup=${token}`, url.origin, me.name),
+      }),
+    });
+    if (!res.ok) {
+      console.error('Resend', res.status, await res.text());
+      throw new Fail(502, 'The email didn’t send. Copy the link and send it yourself.');
+    }
+    return json({ ok: true });
   }
   // Removing a tutor signs them out right away. Their students' progress stays.
   if (route === 'POST /tutor/remove') {

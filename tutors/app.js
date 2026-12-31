@@ -1,4 +1,5 @@
 import { LESSONS, PLACEHOLDER } from './lessons.js';
+import { subject, text as inviteText } from './invite-email.js';
 
 const main = document.getElementById('main');
 const nav = document.getElementById('nav');
@@ -205,15 +206,28 @@ async function studentPage(id) {
 // ---------- Tutors (admins) ----------
 function linkPopup(name, email, token) {
   const link = `${location.origin}/tutors/#setup=${token}`;
-  const mail = `Hi ${name},\n\nYour Hometown Scholars tutor account is ready. Use this link to choose a password:\n\n${link}\n\nIt works once and expires in 7 days. After that, sign in at ${location.origin}/tutors/ to add your student and record how each lesson goes.\n\nThank you for tutoring!\n${home.me.name}`;
   const copy = h('button', { class: 'btn btn-red', type: 'button', onclick: async () => {
     try { await navigator.clipboard.writeText(link); copy.textContent = 'Copied'; } catch { box.select(); }
   } }, 'Copy link');
+  // Sends right from the site once email is set up (see README). Until then, opens a written draft.
+  const status = h('p', { class: 'muted', role: 'status' });
+  const send = h('div', {}, h('button', { class: 'btn btn-blue wide', type: 'button', onclick: async (e) => {
+    const btn = e.currentTarget;
+    btn.disabled = true;
+    status.textContent = 'Sending…';
+    try { await api('/tutor/email', { token }); btn.textContent = 'Email sent'; status.textContent = `Sent to ${email}. If they don’t see it, have them check spam.`; }
+    catch (x) { btn.disabled = false; status.textContent = x.message; }
+  } }, 'Send the email'), status);
+  const q = encodeURIComponent, body = q(inviteText(name, link, location.origin, home.me.name));
+  const phone = matchMedia('(pointer: coarse)').matches; // phones have a mail app; computers often don't
+  const write = h('a', { class: 'btn btn-blue center', target: '_blank', rel: 'noopener', href: phone
+    ? `mailto:${q(email)}?subject=${q(subject)}&body=${body}`
+    : `https://mail.google.com/mail/?view=cm&fs=1&to=${q(email)}&su=${q(subject)}&body=${body}` }, phone ? 'Write the email' : 'Write the email in Gmail');
   const box = h('input', { readonly: true, value: link, 'aria-label': 'Setup link', onfocus: (e) => e.target.select() });
   popup(`Setup link for ${name}`,
     h('p', {}, `Send this only to ${name}. They’ll use it to choose a password. It works once and expires in 7 days.`),
     h('form', { onsubmit: (e) => e.preventDefault() }, box, copy,
-      h('a', { class: 'btn btn-blue center', href: `mailto:${encodeURIComponent(email)}?subject=${encodeURIComponent('Your Hometown Scholars tutor account')}&body=${encodeURIComponent(mail)}` }, 'Write the email')));
+      home.canEmail ? send : write));
 }
 
 function tutorsPage() {
